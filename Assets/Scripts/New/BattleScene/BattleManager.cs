@@ -39,13 +39,11 @@ public class BattleManager : MonoBehaviour
         maleData = male;
         maleData.transform = maleObj.transform;
         maleData.transform.GetComponent<ActorIdentity>().AssignActor(male);
-        //maleData.animator = maleObj.GetComponent<Animator>();
 
         femaleData = female;
         femaleData.transform = femaleObj.transform;
         femaleData.transform.GetComponent<ActorIdentity>().AssignActor(female);
 
-        //femaleData.animator = femaleObj.GetComponent<Animator>();
 
         //if i ever wanna have more then one enemy, instantiate and then get comp
 
@@ -53,19 +51,12 @@ public class BattleManager : MonoBehaviour
         enemyData.transform = enemyObj.transform;
         enemyData.transform.GetComponent<ActorIdentity>().AssignActor(enemy);
 
-       // enemyData.animator = enemyObj.GetComponent<Animator>();
-
-        //order.Enqueue(maleData);
-        //order.Enqueue(femaleData);
-        //order.Enqueue(enemyData);
-
         turnOrder.Add(maleData);
         turnOrder.Add(femaleData);
         turnOrder.Add(enemyData);
 
         currentActor = turnOrder[0];
         BattleObserver.onTurnStart?.Invoke(currentActor);
-        //NextTurn();
     }
     public void NextTurn()
     {

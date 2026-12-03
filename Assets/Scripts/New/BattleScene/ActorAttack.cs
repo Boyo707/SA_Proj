@@ -1,45 +1,31 @@
-using System.Collections;
 using UnityEngine;
+
 [RequireComponent(typeof(ActorIdentity))]
 [RequireComponent(typeof(Animator))]
-
-public class ActorAttack : MonoBehaviour
+public abstract class ActorAttack : MonoBehaviour
 {
-    private Attack currentAttack;
-
-    private Actor attackingActor;
-    private Actor targetActor;
-
-    private Animator animator;
-        
-    private Vector3 attackPosition;
-    private Vector3 startPosition;
-
-    private AnimationClip previousClip;
-    private AnimationClip currentClip;
-
-    private bool hasAttacked = false;
-    private bool isLerping = false;
-
-    private bool isEnding = false;
-    private bool isAttacking = false;
-
+    protected Attack currentAttack;
 
     private Actor actor;
-    private void Start()
+
+    protected Actor attackingActor;
+    protected Actor targetActor;
+
+    protected Animator animator;
+
+    protected AnimationClip previousClip;
+    protected AnimationClip currentClip;
+
+    protected bool hasAttacked = false;
+    protected bool isLerping = false;
+
+    protected bool isEnding = false;
+    protected bool isAttacking = false;
+
+    public void Start()
     {
         actor = GetComponent<ActorIdentity>().MyActor;
         animator = GetComponent<Animator>();
-    }
-
-    private void OnEnable()
-    {
-        BattleObserver.onAttack += ActivateAttack;
-    }
-
-    private void OnDisable()
-    {
-        BattleObserver.onAttack -= ActivateAttack;
     }
 
     public void ActivateAttack(Actor actorData, Attack attackData, Actor enemyData)
@@ -52,19 +38,18 @@ public class ActorAttack : MonoBehaviour
 
             animator.runtimeAnimatorController = currentAttack.AnimationController;
 
-            startPosition = attackingActor.transform.position;
-            attackPosition = targetActor.transform.position + Vector3.left * currentAttack.AttackDistance;
-
             currentClip = animator.GetCurrentAnimatorClipInfo(0)[0].clip;
             previousClip = currentClip;
 
+            OnActivate();
             isAttacking = true;
         }
     }
+    public abstract void OnActivate();
 
     private void Update()
     {
-        if (!isAttacking) return;
+        //maybe bring back isactting return if??? could avoid some annoyance
 
         currentClip = animator.GetCurrentAnimatorClipInfo(0)[0].clip;
 
@@ -77,7 +62,7 @@ public class ActorAttack : MonoBehaviour
             return;
         }
 
-        LerpCheck();
+        Step();
 
         AttackCheck();
 
@@ -86,55 +71,15 @@ public class ActorAttack : MonoBehaviour
         previousClip = currentClip;
     }
 
-    private void LerpCheck()
-    {
-        if (currentAttack.IsAproachClip(currentClip))
-        {
-            if (!isLerping)
-            {
-                StartCoroutine(LerpMove(startPosition, attackPosition, false));
-            }
-        }
-        else if (currentAttack.IsReturnClip(currentClip))
-        {
-            if (!isLerping)
-            {
-                StartCoroutine(LerpMove(attackPosition, startPosition, true));
-            }
-        }
-        else
-        {
-            isLerping = false;
-        }
-    }
-
-    public IEnumerator LerpMove(Vector3 startPos, Vector3 endPos, bool isReturning)
-    {
-        isLerping = true;
-        float elapsedTime = 0;
-        float lerpTime = 0;
-        while (lerpTime <= 1)
-        {
-            lerpTime = elapsedTime / currentAttack.AproachTime;
-            attackingActor.transform.position = Vector3.Lerp(startPos, endPos, currentAttack.AproachCurve.Evaluate(lerpTime));
-            elapsedTime += Time.deltaTime;
-            yield return new WaitForEndOfFrame();
-        }
-        if (isReturning)
-        {
-            isEnding = true;
-        }
-    }
+    public abstract void Step();
 
     private void AttackCheck()
     {
         //Input Check
         if (Input.GetMouseButtonDown(0))
         {
-            //Debug.Log("Check Click");
             if (currentAttack.HasAttack(previousClip))
             {
-                //Debug.Log("Is clip");
                 float currentClipTime = Mathf.Lerp(0, currentClip.length, animator.GetCurrentAnimatorStateInfo(0).normalizedTime);
 
                 float hitTime = currentClip.length - currentClipTime;
@@ -146,11 +91,13 @@ public class ActorAttack : MonoBehaviour
                 {
                     hasAttacked = true;
                     animator.SetTrigger("Hit");
-                    BattleManager.Instance.DamageActor(targetActor, attackingActor.baseStats.damage);
+                    OnSuccesfullAttack();
                 }
             }
         }
     }
+
+    public abstract void OnSuccesfullAttack();
 
     private void FailCheck()
     {
@@ -159,30 +106,23 @@ public class ActorAttack : MonoBehaviour
         {
             if (hasAttacked == false)
             {
-                //Debug.Log(currentClip.name);
-                //Debug.Log(previousClip.name);
-                //Debug.Log("Failed");
                 animator.SetTrigger("Fail");
             }
             else
             {
-                //Debug.Log("ClickFail");
                 hasAttacked = false;
             }
         }
     }
 
-    
-    public bool AnimationHasReachedEnd()
+    protected bool AnimationHasReachedEnd()
     {
         return Mathf.Lerp(0, currentClip.length, animator.GetCurrentAnimatorStateInfo(0).normalizedTime) == currentClip.length;
     }
 
-    public void EndAttack()
+    protected void EndAttack()
     {
-        isAttacking = false;
-        isEnding = false;
         BattleManager.Instance.EndTurn();
+        Destroy(this);
     }
-    
 }
